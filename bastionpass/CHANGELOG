@@ -20,3 +20,11 @@
 * Hide asyncio and keyring debug log messages
 * Fix import from file functionality to work with headers
 * Add reset password functionality to GUI, and require login before use
+* Add functionality to export user data to csv file
+
+## 1.0.1 (28 November 2026)
+* Do some major work re-working how passwords are displayed to allow for real time service and username searching
+
+## 1.0.1 (01 December 2026)
+* Update generate_password function so that it works with the new password layout
+* Remove the get_password function, as it is no longer needed

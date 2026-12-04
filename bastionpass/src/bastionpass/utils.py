@@ -1,3 +1,5 @@
+import csv
+import functools
 import logging
 import os
 import toga
@@ -106,8 +108,8 @@ def recover_key(backup_phrase: list) -> str:
     return recovered_key
 
 
-def add_to_screen(widgets_to_add: tuple, box_to_add_to: toga.Box, clear_screen: bool = False) -> str:
-    if clear_screen:
+def add_to_screen(widgets_to_add: tuple, box_to_add_to: toga.Box, clear_box_contents: bool = False) -> str:
+    if clear_box_contents:
         box_to_add_to.clear()
 
     [box_to_add_to.add(widget) for widget in widgets_to_add]
@@ -528,3 +530,160 @@ def create_backup_phrase(phrase: str, wordlist: dict) -> list:
         index += 1
 
     return backup_phrase
+
+def export_to_file(user_data_path: Path, export_file: Path):
+    user_data = load_user_data(user_data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to export password file. User data path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to export password file. User data is invalid."
+
+    if "data" not in user_data.keys():
+        return "Unable to export passwords to file. No passwords saved."
+
+    else:
+        user_data = user_data["data"]
+
+    csv_data = []
+    for service in user_data.keys():
+        for username in user_data[service].keys():
+            encrypted_password = user_data[service][username]["password"]
+            encrypted_key = user_data[service][username]["key"]
+
+            if toga.platform.current_platform.lower() == "android":
+                encryption_iv: str = user_data["data"][service][username]["iv"]
+                encryption_key = decrypt_data(data_to_decrypt=encrypted_key.encode(), iv=encryption_iv)
+
+            else:
+                encryption_key: str = decrypt_data(data_to_decrypt=encrypted_key.encode())
+                encryption_iv: str = ""
+
+            decrypted_password = decrypt_data(data_to_decrypt=encrypted_password.encode(), key_to_use=encryption_key)
+
+            csv_data.append(
+                {
+                    "service": service,
+                    "username": username,
+                    "password": decrypted_password,
+                    "key": encryption_key,
+                    "iv": encryption_iv,
+                }
+            )
+
+    with open(export_file, mode="w", newline='') as export_file:
+        writer = csv.DictWriter(export_file, fieldnames=["service", "username", "password", "key", "iv"])
+        writer.writeheader()
+        writer.writerows(csv_data)
+
+def search_for_service(widget: toga.TextInput, data_path: Path):
+    service = widget.value
+    user_data = load_user_data(password_file_path=data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to search for service. Supplied password path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to search for service. Invalid user data is saved."
+
+    if "data" not in user_data.keys():
+        return "Unable to search for service. No passwords are saved."
+
+    user_data = user_data["data"]
+    found_services = []
+
+    for saved_service in user_data.keys():
+        if service in saved_service:
+            found_services.append(saved_service)
+
+    return found_services
+
+def search_for_username(_, bastionpass_object, data_path: Path):
+    username = bastionpass_object.search_data_part_input.value
+    user_data = load_user_data(password_file_path=data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to search for service. Supplied password path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to search for service. Invalid user data is saved."
+
+    if "data" not in user_data.keys():
+        return "Unable to search for service. No passwords are saved."
+
+    user_data = user_data["data"]
+    found_usernames_list = []
+
+    for saved_username in user_data[bastionpass_object.selected_service].keys():
+        if username in saved_username:
+            found_usernames_list.append(saved_username)
+
+    return found_usernames_list
+
+def get_service_details(widget: toga.Button, bastpass_object, data_path: Path):
+    bastpass_object.search_data_part_input.value = ""
+    service = widget.text
+
+    try:
+        user_data = load_user_data(password_file_path=data_path)
+
+        if "data" not in user_data.keys():
+            return "No passwords saved"
+        else:
+            user_data = user_data["data"]
+
+        service_usernames = user_data[service].keys()
+        setattr(bastpass_object, "data_part_selected", "username")
+        setattr(bastpass_object, "selected_service", service)
+
+    except KeyError:
+        return "Unable to search for service. Service doesn't exist."
+
+    else:
+        username_list = []
+
+        for username in service_usernames:
+            username_button = toga.Button(
+                text=username,
+                style=bastpass_object.button_style,
+                on_press=bastpass_object.handle_data_part_search,
+            )
+
+            username_list.append(username_button)
+
+        add_to_screen(
+            widgets_to_add=tuple(username_list),
+            box_to_add_to=bastpass_object.data_part_box,
+            clear_box_contents=True
+        )
+
+async def get_username_details(widget: toga.Button, bastpass_object, data_path: Path):
+    username = widget.text
+
+    try:
+        user_data = load_user_data(password_file_path=data_path)
+
+        if "data" not in user_data.keys():
+            return "No passwords saved"
+        else:
+            user_data = user_data["data"]
+
+    except KeyError:
+        return "Unable to search for username. Username doesn't exist."
+
+    else:
+        setattr(bastpass_object, "selected_username", username)
+
+        encrypted_password = user_data[bastpass_object.selected_service][username]["password"]
+        encrypted_key = user_data[bastpass_object.selected_service][username]["key"].encode()
+
+        if toga.platform.current_platform.lower() == "android":
+            encryption_iv: str = user_data[bastpass_object.selected_service][username]["iv"]
+            encryption_key = decrypt_data(data_to_decrypt=encrypted_key, iv=encryption_iv)
+
+        else:
+            encryption_key: str = bastpass_object.main_fernet.decrypt(encrypted_key).decode()
+
+        decrypted_password = decrypt_data(encrypted_password.encode(), key_to_use=encryption_key)
+        await bastpass_object.display_password(decrypted_password=decrypted_password)

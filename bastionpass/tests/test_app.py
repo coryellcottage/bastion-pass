@@ -38,7 +38,7 @@ def test_add_to_screen():
             toga.Label(text="test", style=toga.style.Pack(margin_top=10))
         ),
         toga.Box(),
-        clear_screen=True
+        clear_box_contents=True
     )
 
 def test_load_env():
