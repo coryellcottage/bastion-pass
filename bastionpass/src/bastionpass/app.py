@@ -365,7 +365,16 @@ class BastionPass(toga.App):
 
     @log_function
     async def return_to_home_screen(self, _=None, logged_in=True):
+        if hasattr(self, "selected_service"):
+            del self.selected_service
+
+        if hasattr(self, "selected_username"):
+            del self.selected_username
+
         if logged_in:
+            if hasattr(self, "search_data_part_input") and self.search_data_part_input.readonly is False:
+                self.search_data_part_input.readonly = True
+
             saved_data = load_user_data(password_file_path=self.data_file_path)
             self.search_data_part_input = toga.TextInput(
                 style=self.input_style,
@@ -395,7 +404,7 @@ class BastionPass(toga.App):
                 if "data" in saved_data.keys():
                     saved_data = saved_data["data"]
 
-                    saved_data_list = [self.search_data_part_input]
+                    saved_data_list = []
 
                     for service in saved_data.keys():
                         service_button = toga.Button(
@@ -411,9 +420,10 @@ class BastionPass(toga.App):
                         children=saved_data_list
                     )
                 else:
+                    self.search_data_part_input.readonly = True
                     self.data_part_box = toga.Box(
                         style=self.box_style,
-                        children=toga.Label(text="No passwords saved.", style=self.label_style)
+                        children=(toga.Label(text="No passwords saved.", style=self.label_style),)
                     )
 
                 self.delete_service_button = toga.Button(
@@ -440,23 +450,30 @@ class BastionPass(toga.App):
                     style=self.button_style
                 )
 
-                home_widgets = [self.data_part_box]
+                self.add_password_button = toga.Button(
+                    text="Add new password",
+                    style=self.button_style,
+                    on_press=self.add_password
+                )
 
                 if toga.platform.current_platform != "android":
-                    home_widgets.append(
-                        self.create_backup_phrase_button
+                    self.data_part_box.add(
+                        self.create_backup_phrase_button,
+                        self.import_passwords_from_file,
                     )
 
-                    home_widgets.append(
-                        self.import_passwords_from_file
-                    )
+                self.data_part_box.add(self.add_password_button)
 
-                return add_to_screen(
-                    widgets_to_add=tuple(home_widgets),
+                add_to_screen(
+                    widgets_to_add=tuple([self.search_data_part_input]),
                     box_to_add_to=self.a_box,
                     clear_box_contents=True
                 )
 
+                return add_to_screen(
+                    widgets_to_add=(self.data_part_box,),
+                    box_to_add_to=self.a_box
+                )
             await self.dialog(dialog)
 
         else:
@@ -940,115 +957,158 @@ class BastionPass(toga.App):
             return await self.return_to_home_screen(logged_in=hasattr(self, "logged_in_user") and self.logged_in_user != "")
 
     @log_function
-    async def add_password(self, _):
-        service = self.service_entry.value
-        username = self.username_entry.value
-        password = self.service_password_entry.value
+    async def add_password(self, _=None, save_password=False):
+        password_data_box = toga.Box(style=self.box_style)
 
-        user_data = load_user_data(self.data_file_path)
+        if save_password is False:
+            if not hasattr(self, "selected_service"):
+                service_label = toga.Label(
+                    text="Enter the new service below:",
+                    style=self.label_style
+                )
+                self.service_input = toga.TextInput(style=self.input_style)
 
-        if user_data == "Invalid data saved":
-            dialog = toga.ErrorDialog(
-                title=self.error_title,
-                message="Failed to add password. Cannot load user data"
+                password_data_box.add(service_label, self.service_input)
+
+            if not hasattr(self, "selected_username"):
+                username_label = toga.Label(
+                    text="Enter the new username below:",
+                    style=self.label_style
+                )
+                self.username_input = toga.TextInput(style=self.input_style)
+
+                password_data_box.add(username_label, self.username_input)
+
+            password_label = toga.Label(
+                text="Enter the new password below:",
+                style=self.label_style
             )
 
-            await self.dialog(dialog)
-            return None
+            self.password_input = toga.TextInput(style=self.input_style)
 
-        elif user_data == "Password file path doesn't exist":
-            dialog = toga.ErrorDialog(
-                title=self.error_title,
-                message="Failed to add password. User data file doesn't exist"
+            continue_button = toga.Button(
+                text="Save Password",
+                style=self.button_style,
+                on_press=functools.partial(self.add_password, save_password=True)
             )
 
-            await self.dialog(dialog)
-            return None
+            password_data_box.add(password_label, self.password_input, continue_button)
 
-        if not "data" in user_data.keys():
-            user_data["data"] = {}
+        else:
+            service = self.service_input.value
+            username = self.username_input.value
+            password = self.password_input.value
 
-        password_key = Fernet.generate_key()
-        cipher = Fernet(password_key)
+            user_data = load_user_data(self.data_file_path)
 
-        is_valid = await self.validate_values(
-            to_validate={
-                "service": service,
-                "username": username,
-                "password": password
-            },
-            message_for_dialog="<value> cannot be empty",
-            inverse_check=True
-        )
+            if user_data == "Invalid data saved":
+                dialog = toga.ErrorDialog(
+                    title=self.error_title,
+                    message="Failed to add password. Cannot load user data"
+                )
 
-        if not is_valid:
-            return None
+                await self.dialog(dialog)
+                return None
 
-        if service in user_data["data"].keys() and username in user_data["data"][service].keys():
-            dialog = toga.ErrorDialog(
-                title=self.error_title,
-                message=f"Couldn't add username {username} to service {service}. Username already exists"
+            elif user_data == "Password file path doesn't exist":
+                dialog = toga.ErrorDialog(
+                    title=self.error_title,
+                    message="Failed to add password. User data file doesn't exist"
+                )
+
+                await self.dialog(dialog)
+                return None
+
+            if not "data" in user_data.keys():
+                user_data["data"] = {}
+
+            password_key = Fernet.generate_key()
+            cipher = Fernet(password_key)
+
+            is_valid = await self.validate_values(
+                to_validate={
+                    "service": service,
+                    "username": username,
+                    "password": password
+                },
+                message_for_dialog="<value> cannot be empty",
+                inverse_check=True
             )
 
-            await self.dialog(dialog)
-            return None
+            if not is_valid:
+                return None
 
-        elif service not in user_data["data"].keys():
-            # Use AndroidKeyStore on android. On other platforms, use Fernet
-            if toga.platform.current_platform.lower() == "android":
-                key_encryption = encrypt_data(data_to_encrypt=password_key)
+            if service in user_data["data"].keys() and username in user_data["data"][service].keys():
+                dialog = toga.ErrorDialog(
+                    title=self.error_title,
+                    message=f"Couldn't add username {username} to service {service}. Username already exists"
+                )
 
-                user_data["data"][service] = {
-                    username: {
-                        "password": cipher.encrypt(password.encode()).decode(),
+                await self.dialog(dialog)
+                return None
+
+            elif service not in user_data["data"].keys():
+                # Use AndroidKeyStore on android. On other platforms, use Fernet
+                if toga.platform.current_platform.lower() == "android":
+                    key_encryption = encrypt_data(data_to_encrypt=password_key)
+
+                    user_data["data"][service] = {
+                        username: {
+                            "password": cipher.encrypt(password.encode()).decode(),
+                            "key": key_encryption["encrypted_data"],
+                            "iv": key_encryption["iv_used"]
+                        }
+                    }
+
+                else:
+                    user_data["data"][service] = {
+                        username: {
+                            "password": cipher.encrypt(password.encode()).decode(),
+                            "key": self.main_fernet.encrypt(password_key).decode()
+                        }
+                    }
+
+            elif username not in user_data["data"][service].keys():
+                if toga.platform.current_platform.lower() == "android":
+                    key_encryption = encrypt_data(data_to_encrypt=password_key)
+
+                    user_data["data"][service][username] = {
+                        "password": Fernet(password_key).encrypt(password.encode()).decode(),
                         "key": key_encryption["encrypted_data"],
                         "iv": key_encryption["iv_used"]
                     }
-                }
 
-            else:
-                user_data["data"][service] = {
-                    username: {
+                else:
+                    user_data["data"][service][username] = {
                         "password": cipher.encrypt(password.encode()).decode(),
                         "key": self.main_fernet.encrypt(password_key).decode()
                     }
-                }
 
-        elif username not in user_data["data"][service].keys():
-            if toga.platform.current_platform.lower() == "android":
-                key_encryption = encrypt_data(data_to_encrypt=password_key)
+            with open(self.data_file_path, mode="w") as data_file:
+                json.dump(user_data, data_file, indent=4)
 
-                user_data["data"][service][username] = {
-                    "password": Fernet(password_key).encrypt(password.encode()).decode(),
-                    "key": key_encryption["encrypted_data"],
-                    "iv": key_encryption["iv_used"]
-                }
+            clipboard_result = copy_to_clipboard(password)
+
+            if clipboard_result == "Can't copy to clipboard. Unsupported OS":
+                dialog = toga.InfoDialog(
+                    title=self.success_title,
+                    message=f"Successfully added username {username} to service {service}."
+                )
 
             else:
-                user_data["data"][service][username] = {
-                    "password": cipher.encrypt(password.encode()).decode(),
-                    "key": self.main_fernet.encrypt(password_key).decode()
-                    }
+                dialog = toga.InfoDialog(
+                    title=self.success_title,
+                    message=f"Successfully added username {username} to service {service}. \n\nThe Password has been copied to your clipboard"
+                )
 
-        with open(self.data_file_path, mode="w") as data_file:
-            json.dump(user_data, data_file, indent=4)
+            await self.dialog(dialog)
+            return await self.return_to_home_screen()
 
-        clipboard_result = copy_to_clipboard(password)
-
-        if clipboard_result == "Can't copy to clipboard. Unsupported OS":
-            dialog = toga.InfoDialog(
-                title=self.success_title,
-                message=f"Successfully added username {username} to service {service}."
-            )
-
-        else:
-            dialog = toga.InfoDialog(
-                title=self.success_title,
-                message=f"Successfully added username {username} to service {service}. \n\nThe Password has been copied to your clipboard"
-            )
-
-        await self.dialog(dialog)
-        return None
+        add_to_screen(
+            widgets_to_add=(password_data_box,),
+            box_to_add_to=self.data_part_box,
+            clear_box_contents=True
+        )
 
     @log_function
     async def edit_password(self, _):
@@ -1476,9 +1536,8 @@ class BastionPass(toga.App):
 
     @log_function
     async def handle_data_part_search(self, widget: toga.Widget):
-        data_part_button_list = [self.search_data_part_input]
+        data_part_button_list = []
 
-        print(f"Selected data part: {self.data_part_selected}")
         if self.data_part_selected == "service":
             self.search_data_part_input.placeholder = "Enter service here"
             found_data_part = search_for_service(widget=widget, data_path=self.data_file_path)
@@ -1496,6 +1555,19 @@ class BastionPass(toga.App):
 
             data_part_button_list.append(data_part_button)
 
+        if toga.platform.current_platform.lower() != "android":
+            data_part_button_list.append(
+                self.create_backup_phrase_button
+            )
+
+            data_part_button_list.append(
+                self.import_passwords_from_file
+            )
+
+        data_part_button_list.append(
+            self.add_password_button
+        )
+
         add_to_screen(
             widgets_to_add=tuple(data_part_button_list),
             box_to_add_to=self.data_part_box,
@@ -1504,6 +1576,8 @@ class BastionPass(toga.App):
 
     @log_function
     def display_password(self, decrypted_password: str):
+        self.search_data_part_input.readonly = True
+
         self.new_password_input = toga.TextInput(
             style=self.input_style,
             placeholder="New Password Here"
@@ -1527,19 +1601,21 @@ class BastionPass(toga.App):
             style=self.button_style
         )
 
-        # get_password_button = toga.Button(
-        #     text="Get Password",
-        #     on_press=self.get_password,
-        #     style=self.button_style
-        # )
+        return_home_button = toga.Button(
+            on_press=self.return_to_home_screen,
+            text="Return to home screen",
+            style=self.button_style
+        )
+
+        self.data_part_selected = "service"
 
         add_to_screen(
             widgets_to_add=(
-                self.new_password_input,
                 self.password_label,
+                self.new_password_input,
                 generate_password_button,
                 edit_password_button,
-                # get_password_button
+                return_home_button
             ),
             box_to_add_to=self.data_part_box,
             clear_box_contents=True
