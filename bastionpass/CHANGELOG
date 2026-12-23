@@ -32,11 +32,9 @@
 ## 1.0.1 (04 December 2026)
 * Update the add_password function to work with the new layout of Bastion Pass
 
-<<<<<<< HEAD
-## 1.0.1 (23 December 2026)
-* Update pyproject.toml file to get rid of config warnings when app runs
-=======
 ## 1.0.1 (07 December 2026)
 * Fix a bug where the username would have to be selected twice when the service isn't searched
 * Fix a bug where the buttons for create backup phrase and import passwords from file when service isn't searched
->>>>>>> 345d56e (Various bug fixes)
+
+## 1.0.1 (23 December 2026)
+* Update pyproject.toml file to get rid of config warnings when app runs
