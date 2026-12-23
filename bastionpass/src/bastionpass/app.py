@@ -365,11 +365,17 @@ class BastionPass(toga.App):
 
     @log_function
     async def return_to_home_screen(self, _=None, logged_in=True):
+        print("Returning to home screen")
+        self.logger.info("Returning to home screen")
+
         if hasattr(self, "selected_service"):
             del self.selected_service
 
         if hasattr(self, "selected_username"):
             del self.selected_username
+
+        if hasattr(self, "data_part_selected") and self.data_part_selected != "service":
+            self.data_part_selected = "service"
 
         if logged_in:
             if hasattr(self, "search_data_part_input") and self.search_data_part_input.readonly is False:
@@ -995,8 +1001,16 @@ class BastionPass(toga.App):
             password_data_box.add(password_label, self.password_input, continue_button)
 
         else:
-            service = self.service_input.value
-            username = self.username_input.value
+            if hasattr(self, "service_input"):
+                service = self.service_input.value
+            else:
+                service = self.selected_service
+
+            if hasattr(self, "username_input"):
+                username = self.username_input.value
+            else:
+                self.selected_username
+
             password = self.password_input.value
 
             user_data = load_user_data(self.data_file_path)

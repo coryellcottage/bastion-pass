@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import functools
 import logging
@@ -626,14 +627,14 @@ def get_service_details(widget: toga.Button, bastpass_object, data_path: Path):
     service = widget.text
 
     try:
-        user_data = load_user_data(password_file_path=data_path)
+        # user_data = load_user_data(password_file_path=data_path)
+        #
+        # if "data" not in user_data.keys():
+        #     return "No passwords saved"
+        # else:
+        #     user_data = user_data["data"]
 
-        if "data" not in user_data.keys():
-            return "No passwords saved"
-        else:
-            user_data = user_data["data"]
-
-        service_usernames = user_data[service].keys()
+        # service_usernames = user_data[service].keys()
         setattr(bastpass_object, "data_part_selected", "username")
         setattr(bastpass_object, "selected_service", service)
 
@@ -641,22 +642,24 @@ def get_service_details(widget: toga.Button, bastpass_object, data_path: Path):
         return "Unable to search for service. Service doesn't exist."
 
     else:
-        username_list = []
-
-        for username in service_usernames:
-            username_button = toga.Button(
-                text=username,
-                style=bastpass_object.button_style,
-                on_press=bastpass_object.handle_data_part_search,
-            )
-
-            username_list.append(username_button)
-
-        add_to_screen(
-            widgets_to_add=tuple(username_list),
-            box_to_add_to=bastpass_object.data_part_box,
-            clear_box_contents=True
-        )
+        asyncio.run_coroutine_threadsafe(bastpass_object.handle_data_part_search(widget=widget), bastpass_object.loop)
+        bastpass_object.handle_data_part_search(widget=widget)
+        # username_list = []
+        #
+        # for username in service_usernames:
+        #     username_button = toga.Button(
+        #         text=username,
+        #         style=bastpass_object.button_style,
+        #         on_press=bastpass_object.handle_data_part_search,
+        #     )
+        #
+        #     username_list.append(username_button)
+        #
+        # add_to_screen(
+        #     widgets_to_add=tuple(username_list),
+        #     box_to_add_to=bastpass_object.data_part_box,
+        #     clear_box_contents=True
+        # )
 
 async def get_username_details(widget: toga.Button, bastpass_object, data_path: Path):
     username = widget.text
