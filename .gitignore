@@ -1,7 +1,10 @@
 .idea/
 .venv/
+.DS_Store/
+
 14-venv/
 13-venv/
+
 bastionpass/venv/
 bastionpass/logs/
 bastionpass/.venv/

@@ -6,8 +6,9 @@ version = "1.0.1"
 url = "https://coryellcottage.github.com/bastionpass"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
-author = "Spyridon Coryell"
-author_email = "SpyridonCoryell@protonmail.com"
+authors = [
+    {name = "Spyridon Coryell", email = "SpyridonCoryell@protonmail.com"},
+]
 
 icon = "icons/BastionPass"
 splash_background_color = '#02ADFF'
