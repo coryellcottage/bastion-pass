@@ -327,7 +327,7 @@ class BastionPass(toga.App):
                 )
 
                 await self.dialog(dialog)
-                return self.return_to_home_screen(logged_in=False)
+                return await self.return_to_home_screen(logged_in=False)
 
             else:
                 username = self.user_entry.value
@@ -344,7 +344,7 @@ class BastionPass(toga.App):
                 )
 
                 await self.dialog(dialog)
-                return self.return_to_home_screen(logged_in=False)
+                return await self.return_to_home_screen(logged_in=False)
 
         else:
             dialog = toga.ErrorDialog(
@@ -2074,7 +2074,7 @@ class BastionPass(toga.App):
                 )
 
                 await self.dialog(dialog)
-                return self.return_to_home_screen()
+                return await self.return_to_home_screen()
 
 
             try:
@@ -2101,7 +2101,7 @@ class BastionPass(toga.App):
                 )
 
                 await self.dialog(dialog)
-                return self.return_to_home_screen()
+                return await self.return_to_home_screen()
 
             else:
                 print(f"COMMAND SEND ADDRESS {self.address_input.value} PORT {os.environ['PORT']} PATH {self.data_file_path} DONE")
@@ -2226,7 +2226,7 @@ class BastionPass(toga.App):
                                     )
 
                                     await self.dialog(dialog)
-                                    return self.return_to_home_screen()
+                                    return await self.return_to_home_screen()
 
                                 elif message["message_type"] == "error_with_traceback":
                                     dialog = toga.StackTraceDialog(
@@ -2236,18 +2236,18 @@ class BastionPass(toga.App):
                                     )
 
                                     await self.dialog(dialog)
-                                    return self.return_to_home_screen()
+                                    return await self.return_to_home_screen()
 
 
                                 elif message["message_type"] == "input_required":
-                                    self.send_required_input(
+                                    await self.send_required_input(
                                         input_message=message["message"],
                                         function_requiring_input=message["function"],
                                         param_name=message["param"]
                                     )
 
                                 elif message_from_server["message_type"] == "gui_message":
-                                    self.display_gui_message(
+                                    await self.display_gui_message(
                                         gui_message=message["message"]
                                     )
 

@@ -38,3 +38,6 @@
 
 ## 1.0.1 (23 December 2026)
 * Update pyproject.toml file to get rid of config warnings when app runs
+
+## 1.0.1 (24 December 2026)
+* Add various await statements when calling functions with the log_function decorator
