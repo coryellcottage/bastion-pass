@@ -41,3 +41,13 @@
 
 ## 1.0.1 (24 December 2026)
 * Add various await statements when calling functions with the log_function decorator
+
+## 1.0.1 (27 December 2026)
+* Fix bug on android, where background server no longer works due to new required permissions
+* Start adding handling for denied permissions for background server.
+* Add the ability to view logs inside the Bastion Pass app
+
+## 1.0.1 (28 December 2026)
+* Add callback for permission request on android
+* Update versions of toga-android and toga-gtk to newer versions
+* Update test suite to work on android

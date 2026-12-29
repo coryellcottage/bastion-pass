@@ -71,7 +71,7 @@ requires = [
 
 [tool.briefcase.app.bastionpass.linux]
 requires = [
-    "toga-gtk~=0.5.0",
+    "toga-gtk~=0.6.0",
     # PyGObject 3.52.1 enforces a requirement on libgirepository-2.0-dev. This library
     # isn't available on Debian 12/Ubuntu 22.04. If you don't need to support those (or
     # older) releases, you can remove this version pin. See beeware/toga#3143.
@@ -218,11 +218,12 @@ requires = [
 [tool.briefcase.app.bastionpass.android]
 requires = [
     "pydantic",
-    "toga-android~=0.5.0",
+    "toga-android~=0.6.0",
     "git+https://bitbucket.org/TomArn/tatogalib.git@version_2025-02-26",
 ]
 
-base_theme = "Theme.MaterialComponents.Light.DarkActionBar"
+base_theme = "Theme.Material3.DayNight"
+permission."android.permission.ACCESS_LOCAL_NETWORK" = {}
 
 build_gradle_dependencies = [
     "com.google.android.material:material:1.13.0",

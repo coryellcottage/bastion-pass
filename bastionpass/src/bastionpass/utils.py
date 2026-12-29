@@ -1,16 +1,17 @@
-import asyncio
-import csv
-import functools
-import logging
 import os
+import sys
+import csv
 import toga
 import json
 import random
+import logging
+import asyncio
+import functools
 import json_repair
 from pathlib import Path
 from cryptography.fernet import Fernet
 
-if toga.platform.current_platform.lower() == "android" or "window" in toga.platform.current_platform.lower():
+if sys.platform.lower() == "android" or "window" in sys.platform.lower():
     from tatogalib.system.clipboard import Clipboard
 
 else:
@@ -189,14 +190,14 @@ def create_new_user(user_data_path: str, user: str, password: str, main_cipher: 
 
 
 def copy_to_clipboard(data_to_copy: str):
-    if toga.platform.current_platform.lower() == "android" or "window" in toga.platform.current_platform.lower():
+    if sys.platform.lower() == "android" or "window" in sys.platform.lower():
         cb = Clipboard.get_clipboard()
 
         cb.set_text(data_to_copy)
 
         return "Successfully copied to clipboard"
 
-    elif toga.platform.current_platform.lower() == "linux" or toga.platform.current_platform.lower() == "freebsd" or toga.platform.current_platform.lower() == "macos":
+    elif sys.platform.lower() == "linux" or sys.platform.lower() == "freebsd" or sys.platform.lower() == "macos":
         pyperclip.copy(data_to_copy)
 
         return "Successfully copied to clipboard"
@@ -214,7 +215,7 @@ def get_main_key():
     if env == "":
         env = {}
 
-    if toga.platform.current_platform == "android":
+    if sys.platform == "android":
         from java.security import KeyStore
         from javax.crypto import KeyGenerator
         from android.security.keystore import KeyProperties, KeyGenParameterSpec
@@ -282,7 +283,7 @@ def decrypt_data(data_to_decrypt: bytes, key_to_use: str="main_key", iv=None) ->
     else:
         decryption_key = key_to_use
 
-    if toga.platform.current_platform.lower() == "android" and key_to_use == "main_key":
+    if sys.platform.lower() == "android" and key_to_use == "main_key":
         from java.util import Base64
         from javax.crypto import Cipher
         from javax.crypto.spec import GCMParameterSpec
@@ -325,7 +326,7 @@ def encrypt_data(data_to_encrypt: str or bytes, key_to_use: str ="main_key") -> 
 
     assert isinstance(data_to_encrypt, bytes)
 
-    if toga.platform.current_platform == "android" and key_to_use == "main_key":
+    if sys.platform == "android" and key_to_use == "main_key":
         from java.util import Base64
         from javax.crypto import Cipher
 
@@ -553,7 +554,7 @@ def export_to_file(user_data_path: Path, export_file: Path):
             encrypted_password = user_data[service][username]["password"]
             encrypted_key = user_data[service][username]["key"]
 
-            if toga.platform.current_platform.lower() == "android":
+            if sys.platform.lower() == "android":
                 encryption_iv: str = user_data["data"][service][username]["iv"]
                 encryption_key = decrypt_data(data_to_decrypt=encrypted_key.encode(), iv=encryption_iv)
 
@@ -681,7 +682,7 @@ async def get_username_details(widget: toga.Button, bastpass_object, data_path: 
         encrypted_password = user_data[bastpass_object.selected_service][username]["password"]
         encrypted_key = user_data[bastpass_object.selected_service][username]["key"].encode()
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             encryption_iv: str = user_data[bastpass_object.selected_service][username]["iv"]
             encryption_key = decrypt_data(data_to_decrypt=encrypted_key, iv=encryption_iv)
 
@@ -690,3 +691,30 @@ async def get_username_details(widget: toga.Button, bastpass_object, data_path: 
 
         decrypted_password = decrypt_data(encrypted_password.encode(), key_to_use=encryption_key)
         await bastpass_object.display_password(decrypted_password=decrypted_password)
+
+def get_logs(_=None, bastionpass_object=""):
+    log_filename = Path(bastionpass_object.log_path.value, "bastionpass-" + str(bastionpass_object.logname_widget.value) + ".log")
+
+    with open(log_filename) as log_file:
+        log_contents = log_file.read()
+
+    log_content_widget = toga.MultilineTextInput(
+        readonly=True,
+        value=log_contents,
+        style=bastionpass_object.input_style
+    )
+
+    return_home_button = toga.Button(
+        text="Return to Home Screen",
+        style=bastionpass_object.button_style,
+        on_press=bastionpass_object.return_to_home_screen
+    )
+
+    add_to_screen(
+        widgets_to_add=(
+            log_content_widget,
+            return_home_button
+        ),
+        box_to_add_to=bastionpass_object.a_box,
+        clear_box_contents=True
+    )

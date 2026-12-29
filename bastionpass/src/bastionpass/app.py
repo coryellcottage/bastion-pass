@@ -1,7 +1,6 @@
 """
 A cross-platform password manager written in python
 """
-import toga
 # Data Structure
 
 # /
@@ -30,7 +29,8 @@ import toga
 from toga.style import Pack
 
 # App related imports
-
+import sys
+import toga
 import os.path
 import asyncio
 import secrets
@@ -50,7 +50,7 @@ import psutil
 
 from pprint import pprint as print
 
-if toga.platform.current_platform.lower() == "android" or "window" in toga.platform.current_platform.lower():
+if sys.platform.lower() == "android" or "window" in sys.platform.lower():
     from tatogalib.system.clipboard import Clipboard
 
 else:
@@ -61,7 +61,7 @@ else:
 def log_function(function):
     async def wrapper(self, *args, **kwargs):
         logging.basicConfig(datefmt="%Y.%m.%d %H:%M", filename=Path(self.paths.logs, datetime.datetime.now().strftime(
-            "bastionpass-%m.%d.%Y.log")), level=logging.DEBUG)
+            "bastionpass-%Y-%m-%d.log")), level=logging.DEBUG)
         logger = logging.getLogger(__name__)
 
         logging.getLogger("asyncio").setLevel(logging.INFO)
@@ -109,6 +109,14 @@ def log_function(function):
 
     return wrapper
 
+if sys.platform.lower() == "android":
+    from toga_android.app import App as AndroidApp
+    from android.content.pm import PackageManager
+    from androidx.core.app import ActivityCompat
+
+    print(f"Backend in use: {toga.backend}")
+    print(f"Toga has attribute register_impl: {hasattr(toga, "register_impl")}")
+
 class BastionPass(toga.App):
     @log_function
     async def on_running(self):
@@ -128,7 +136,7 @@ class BastionPass(toga.App):
             with open(Path(self.paths.data, ".env"), mode="w") as env_file:
                 json.dump(env_data, env_file)
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             self.main_fernet = None
         else:
             self.main_fernet: Fernet = Fernet(get_main_key())
@@ -143,6 +151,7 @@ class BastionPass(toga.App):
         show the main window.
         """
 
+        self.info_title = "Just so you know"
         self.error_title = "Oh No!"
         self.success_title = "Yay!"
         self.warning_title = "Ok..."
@@ -251,6 +260,13 @@ class BastionPass(toga.App):
             order=0
         )
 
+        view_logs_command = toga.Command(
+            action=self.view_logs,
+            group=miscellaneous_group,
+            text="View Log File",
+            order=1
+        )
+
         self.selection_style = Pack(
             margin=10,
             text_align="center"
@@ -296,6 +312,7 @@ class BastionPass(toga.App):
         self.commands.add(return_to_home_command)
         self.commands.add(reset_password_command)
         self.commands.add(export_to_file_command)
+        self.commands.add(view_logs_command)
 
         self.paths.data.mkdir(parents=True, exist_ok=True)
         self.paths.logs.mkdir(parents=True, exist_ok=True)
@@ -310,7 +327,7 @@ class BastionPass(toga.App):
 
     @log_function
     async def recover_key(self, _):
-        if toga.platform.current_platform != "android":
+        if sys.platform != "android":
             backup_phrase = self.backup_phrase_entry.value.replace(" ", "").split("/")
 
             recovered_key = recover_key(backup_phrase=backup_phrase)
@@ -462,7 +479,7 @@ class BastionPass(toga.App):
                     on_press=self.add_password
                 )
 
-                if toga.platform.current_platform != "android":
+                if sys.platform != "android":
                     self.data_part_box.add(
                         self.create_backup_phrase_button,
                         self.import_passwords_from_file,
@@ -610,9 +627,9 @@ class BastionPass(toga.App):
             return None
         try:
             user_password = user_data[username]
-            if self.main_fernet is None and toga.platform.current_platform.lower() == "android":
+            if self.main_fernet is None and sys.platform.lower() == "android":
                 pass
-            elif self.main_fernet is None and toga.platform.current_platform.lower() != "android":
+            elif self.main_fernet is None and sys.platform.lower() != "android":
                 raise KeyError
             else:
                 user_key = self.main_fernet.decrypt(user_data["key"].encode())
@@ -659,7 +676,7 @@ class BastionPass(toga.App):
 
                 await self.dialog(dialog)
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             cipher = None
         else:
             cipher = Fernet(user_key)
@@ -671,7 +688,7 @@ class BastionPass(toga.App):
             dialog_result = await self.dialog(dialog)
             if dialog_result:
                 self.get_server_details()
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             print("Running data decrypt for android")
             user_data = load_user_data(Path(self.paths.data, username, ".passwords.json"))
             decrypted_key = decrypt_data(data_to_decrypt=user_data["key"], iv=user_data["iv"].encode())
@@ -699,18 +716,62 @@ class BastionPass(toga.App):
             self.data_file_path = Path(self.paths.data, self.logged_in_user, ".passwords.json")
             self.cache_file_path = Path(self.paths.cache, self.logged_in_user)
 
-            print("Setting up/Starting background server")
-            self.loop.create_task(
-                asyncio.to_thread(
-                    BackgroundServer,
-                    app_queue=self.app_queue,
-                    port=int(os.environ["PORT"]),
-                    username=self.logged_in_user,
-                    data_path=self.data_file_path,
-                    server_queue=self.server_queue,
+
+            if sys.platform.lower() == "android":
+                has_permission = self._impl._native_checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")
+                print(f"Has permission is: {has_permission}")
+
+                if has_permission == PackageManager.PERMISSION_GRANTED:
+                    self.logger.info(
+                        "Bastion Pass has android.permission.ACCESS_LOCAL_NETWORK"
+                    )
+
+                else:
+                    dialog = toga.InfoDialog(
+                        title=self.info_title,
+                        message="Bastion Pass needs permission to access nearby devices for the miration background server to work properly. The background server will not be started, and data migration will not work without this permission. Bastion Pass will ask for permission after you dismiss this dialog reguardless of what you select"
+                    )
+                    await self.dialog(dialog)
+
+                    self.logger.warning("Bastion Pass doesn't have android.permission.ACCESS_LOCAL_NETWORK. Attempting permission request.")
+                    self._impl.request_permissions(["android.permission.ACCESS_LOCAL_NETWORK"], self.permission_callback)
+
+                #
+                #     if has_permission == PackageManager.PERMISSION_GRANTED:
+                #         self.logger.info("Successfully requested android.permission.ACCESS_LOCAL_NETWORK, and permission was granted")
+                #
+                #         print("Setting up/Starting background server")
+                #         self.loop.create_task(
+                #             asyncio.to_thread(
+                #                 BackgroundServer,
+                #                 app_queue=self.app_queue,
+                #                 port=int(os.environ["PORT"]),
+                #                 username=self.logged_in_user,
+                #                 data_path=self.data_file_path,
+                #                 server_queue=self.server_queue,
+                #             )
+                #         )
+                #         return await self.return_to_home_screen()
+                #
+                #     else:
+                #         self.logger.info("Successfully requested android.permission.ACCESS_LOCAL_NETWORK, and permission was denied")
+                #         return await self.return_to_home_screen()
+
+            else:
+                print("Setting up/Starting background server")
+                self.loop.create_task(
+                    asyncio.to_thread(
+                        BackgroundServer,
+                        app_queue=self.app_queue,
+                        port=int(os.environ["PORT"]),
+                        username=self.logged_in_user,
+                        data_path=self.data_file_path,
+                        server_queue=self.server_queue,
+                    )
                 )
-            )
-            return await self.return_to_home_screen()
+
+            return await self.return_to_home_screen(logged_in=True)
+
         elif password_correct == "Incorrect password entered":
             dialog = toga.ErrorDialog(
                 title=self.error_title,
@@ -744,7 +805,7 @@ class BastionPass(toga.App):
         if not is_valid:
             return None
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             create_user_result = create_new_user(user_data_path=Path(self.paths.data, user), user=user,
                                                  password=password, main_cipher="AndroidKeyStore")
 
@@ -804,7 +865,7 @@ class BastionPass(toga.App):
             await self.dialog(dialog)
             return None
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             print(user_data)
 
             encrypted_key = user_data["key"]
@@ -1063,7 +1124,7 @@ class BastionPass(toga.App):
 
             elif service not in user_data["data"].keys():
                 # Use AndroidKeyStore on android. On other platforms, use Fernet
-                if toga.platform.current_platform.lower() == "android":
+                if sys.platform.lower() == "android":
                     key_encryption = encrypt_data(data_to_encrypt=password_key)
 
                     user_data["data"][service] = {
@@ -1083,7 +1144,7 @@ class BastionPass(toga.App):
                     }
 
             elif username not in user_data["data"][service].keys():
-                if toga.platform.current_platform.lower() == "android":
+                if sys.platform.lower() == "android":
                     key_encryption = encrypt_data(data_to_encrypt=password_key)
 
                     user_data["data"][service][username] = {
@@ -1193,7 +1254,7 @@ class BastionPass(toga.App):
             await self.dialog(dialog)
             return None
 
-        if toga.platform.current_platform.lower() == "android":
+        if sys.platform.lower() == "android":
             key_encryption = encrypt_data(data_to_encrypt=new_key)
 
             user_data["data"][service][username] = {
@@ -1569,7 +1630,7 @@ class BastionPass(toga.App):
 
             data_part_button_list.append(data_part_button)
 
-        if toga.platform.current_platform.lower() != "android":
+        if sys.platform.lower() != "android":
             data_part_button_list.append(
                 self.create_backup_phrase_button
             )
@@ -1807,6 +1868,30 @@ class BastionPass(toga.App):
                 text_label,
                 self.text_input,
                 submit_button
+            ),
+            box_to_add_to=self.a_box,
+            clear_box_contents=True
+        )
+
+    @log_function
+    def view_logs(self, _=None):
+        self.logname_widget = toga.DateInput()
+        self.log_path = toga.TextInput(
+            style=self.input_style,
+            value=Path(self.paths.logs)
+        )
+
+        view_logs_button = toga.Button(
+            text="View Log File",
+            style=self.button_style,
+            on_press=partial(get_logs, bastionpass_object=self)
+        )
+
+        add_to_screen(
+            widgets_to_add=(
+                self.logname_widget,
+                self.log_path,
+                view_logs_button
             ),
             box_to_add_to=self.a_box,
             clear_box_contents=True
@@ -2265,6 +2350,32 @@ class BastionPass(toga.App):
                 continue
 
     # --------------------- Handler functions --------------------- #
+
+    def permission_callback(self, *args, **kwargs):
+        print(f"Permission Granted?: \n{args[1][0]}")
+        print(f"Permission denied constant: {PackageManager.PERMISSION_DENIED}")
+
+        if args[1][0] == PackageManager.PERMISSION_DENIED:
+            dialog = toga.InfoDialog(
+                title=self.info_title,
+                message="You have chosen to deny Bastion Pass a necessary permission. Because of this, the background server and data migration will no longer work."
+            )
+
+            asyncio.get_event_loop().create_task(self.dialog(dialog))
+
+        else:
+            from .background_server import BackgroundServer
+
+            self.loop.create_task(
+                asyncio.to_thread(
+                    BackgroundServer,
+                    app_queue=self.app_queue,
+                    port=int(os.environ["PORT"]),
+                    username=self.logged_in_user,
+                    data_path=self.data_file_path,
+                    server_queue=self.server_queue,
+                )
+            )
 
     @log_function
     async def on_close_handler(self, *args, **kwargs) -> bool:

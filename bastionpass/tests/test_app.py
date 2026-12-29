@@ -5,16 +5,17 @@ from bastionpass.app import BastionPass
 from bastionpass.utils import *
 from pathlib import Path
 import subprocess
+import asyncio
 import pytest
 import toga
 import json
 import os
 
-
-os.environ["TOGA_BACKEND"] = "toga_dummy"
-
 bastion_pass_object = BastionPass(app_id="id", formal_name="name")
-bastion_pass_object.app.paths.data.mkdir(parents=True, exist_ok=True)
+asyncio.to_thread(bastion_pass_object.main_loop)
+print(f"Paths: {bastion_pass_object.paths}")
+print(f"Data Path: {toga.App.app.paths.data}")
+bastion_pass_object.paths.data.mkdir(parents=True, exist_ok=True)
 
 def test_recover_key():
     print("Testing recover_key...")
@@ -79,7 +80,7 @@ def test_check_password():
 def test_load_user_data():
     print("Testing load_user_data")
 
-    data_path = BastionPass(formal_name="name", app_id="id").paths.data
+    data_path = bastion_pass_object.paths.data
 
     test_main_key = Fernet.generate_key()
     test_user_key = Fernet.generate_key()
@@ -127,13 +128,6 @@ def test_create_user():
     Path(data_path, test_user).rmdir()
 
 def test_copy_to_clipboard():
-    toga.App.app.main_loop()
-
-    if toga.platform.current_platform == "android":
-        from org.beeware.android import MainActivity
-
-        setattr(toga.App.app._impl, "native", MainActivity.singletonThis)
-
     assert copy_to_clipboard("Test text") == "Successfully copied to clipboard"
 
 def test_get_main_key():
