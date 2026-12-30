@@ -43,7 +43,7 @@ test_sources = [
     "tests",
 ]
 
-requires = ["json_repair", "uvicorn", "fastapi==0.143.3", "httpx", "psutil", "keyring", "cryptography>=50.0.1",
+requires = ["json_repair", "uvicorn", "fastapi==0.143.3", "httpx", "psutil", "keyring", "cryptography>=50.0.1"
 ]
 
 requirement_installer_args = [
@@ -66,7 +66,7 @@ universal_build = true
 requires = [
     "toga-cocoa~=0.5.0",
     "std-nslog~=1.0.3",
-    "pyperclip" # Needed for clipbaord functionality
+    "pyperclip" # Needed for clipboard functionality
 ]
 
 [tool.briefcase.app.bastionpass.linux]
@@ -75,8 +75,8 @@ requires = [
     # PyGObject 3.52.1 enforces a requirement on libgirepository-2.0-dev. This library
     # isn't available on Debian 12/Ubuntu 22.04. If you don't need to support those (or
     # older) releases, you can remove this version pin. See beeware/toga#3143.
-#    "pygobject < 3.52.1",
-    "pyperclip", # Needed for clipbaord functionality
+#    "pygobject < 3.52.1"
+    "pyperclip" # Needed for clipboard functionality
 ]
 
 [tool.briefcase.app.bastionpass.linux.system.debian]
@@ -88,6 +88,7 @@ system_requires = [
     # version 2.0 of the girepository library. See beeware/toga#3143.
     # "libgirepository1.0-dev",
     "libgirepository-2.0-dev",
+    "pyperclip", # Needed for clipboard functionality
     "python3-dbus", # Needed for keyring functinality
     "dbus-x11" # Needed for keyring functionality
 ]
@@ -205,7 +206,7 @@ flatpak_sdk = "org.gnome.Sdk"
 [tool.briefcase.app.bastionpass.windows]
 requires = [
     "toga-winforms~=0.5.0",
-    "git+https://bitbucket.org/TomArn/tatogalib.git@version_2025-02-26"
+    "pyperclip" # Needed for clipboard functionality
 ]
 
 # Mobile deployments
@@ -213,13 +214,14 @@ requires = [
 requires = [
     "toga-iOS~=0.5.0",
     "std-nslog~=1.0.3",
+    "pyperclip" # Needed for clipboard functionality
 ]
 
 [tool.briefcase.app.bastionpass.android]
 requires = [
     "pydantic",
     "toga-android~=0.6.0",
-    "git+https://bitbucket.org/TomArn/tatogalib.git@version_2025-02-26",
+    "git+https://bitbucket.org/TomArn/tatogalib.git@release_2026-12-02"
 ]
 
 base_theme = "Theme.Material3.DayNight"

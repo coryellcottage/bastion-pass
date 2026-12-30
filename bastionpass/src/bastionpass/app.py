@@ -29,14 +29,15 @@ A cross-platform password manager written in python
 from toga.style import Pack
 
 # App related imports
-import sys
-import toga
+# import sys
+# import toga
 import os.path
-import asyncio
+# import asyncio
 import secrets
 import inspect
 import textwrap
 import datetime
+import functools
 import traceback
 from .utils import *
 import cryptography.fernet
@@ -49,12 +50,6 @@ from cryptography.fernet import Fernet
 import psutil
 
 from pprint import pprint as print
-
-if sys.platform.lower() == "android" or "window" in sys.platform.lower():
-    from tatogalib.system.clipboard import Clipboard
-
-else:
-    import pyperclip
 
 # TODO: Change buttons that show up along the bottom of the screen depending on whether the service, username or password is being shown.
 
@@ -397,6 +392,7 @@ class BastionPass(toga.App):
         if logged_in:
             if hasattr(self, "search_data_part_input") and self.search_data_part_input.readonly is False:
                 self.search_data_part_input.readonly = True
+                self.search_data_part_input.placeholder = ""
 
             saved_data = load_user_data(password_file_path=self.data_file_path)
             self.search_data_part_input = toga.TextInput(
@@ -433,7 +429,7 @@ class BastionPass(toga.App):
                         service_button = toga.Button(
                             text=service,
                             style=self.button_style,
-                            on_press=functools.partial(get_service_details, bastpass_object=self, data_path=self.data_file_path)
+                            on_press=functools.partial(get_service_details, bastionpass_object=self, data_path=self.data_file_path)
                         )
 
                         saved_data_list.append(service_button)
@@ -444,6 +440,8 @@ class BastionPass(toga.App):
                     )
                 else:
                     self.search_data_part_input.readonly = True
+                    self.search_data_part_input.placeholder = ""
+
                     self.data_part_box = toga.Box(
                         style=self.box_style,
                         children=(toga.Label(text="No passwords saved.", style=self.label_style),)
@@ -729,33 +727,12 @@ class BastionPass(toga.App):
                 else:
                     dialog = toga.InfoDialog(
                         title=self.info_title,
-                        message="Bastion Pass needs permission to access nearby devices for the miration background server to work properly. The background server will not be started, and data migration will not work without this permission. Bastion Pass will ask for permission after you dismiss this dialog reguardless of what you select"
+                        message="Bastion Pass needs permission to access nearby devices for the migration background server to work properly. The background server will not be started, and data migration will not work without this permission."
                     )
                     await self.dialog(dialog)
 
                     self.logger.warning("Bastion Pass doesn't have android.permission.ACCESS_LOCAL_NETWORK. Attempting permission request.")
                     self._impl.request_permissions(["android.permission.ACCESS_LOCAL_NETWORK"], self.permission_callback)
-
-                #
-                #     if has_permission == PackageManager.PERMISSION_GRANTED:
-                #         self.logger.info("Successfully requested android.permission.ACCESS_LOCAL_NETWORK, and permission was granted")
-                #
-                #         print("Setting up/Starting background server")
-                #         self.loop.create_task(
-                #             asyncio.to_thread(
-                #                 BackgroundServer,
-                #                 app_queue=self.app_queue,
-                #                 port=int(os.environ["PORT"]),
-                #                 username=self.logged_in_user,
-                #                 data_path=self.data_file_path,
-                #                 server_queue=self.server_queue,
-                #             )
-                #         )
-                #         return await self.return_to_home_screen()
-                #
-                #     else:
-                #         self.logger.info("Successfully requested android.permission.ACCESS_LOCAL_NETWORK, and permission was denied")
-                #         return await self.return_to_home_screen()
 
             else:
                 print("Setting up/Starting background server")
@@ -1033,7 +1010,7 @@ class BastionPass(toga.App):
                     text="Enter the new service below:",
                     style=self.label_style
                 )
-                self.service_input = toga.TextInput(style=self.input_style)
+                self.service_input = toga.TextInput(style=self.input_style, placeholder="Enter service here")
 
                 password_data_box.add(service_label, self.service_input)
 
@@ -1042,7 +1019,7 @@ class BastionPass(toga.App):
                     text="Enter the new username below:",
                     style=self.label_style
                 )
-                self.username_input = toga.TextInput(style=self.input_style)
+                self.username_input = toga.TextInput(style=self.input_style, placeholder="Enter username here")
 
                 password_data_box.add(username_label, self.username_input)
 
@@ -1051,7 +1028,7 @@ class BastionPass(toga.App):
                 style=self.label_style
             )
 
-            self.password_input = toga.TextInput(style=self.input_style)
+            self.password_input = toga.TextInput(style=self.input_style, placeholder="Enter password here")
 
             continue_button = toga.Button(
                 text="Save Password",
@@ -1625,7 +1602,7 @@ class BastionPass(toga.App):
             data_part_button = toga.Button(
                 text=searched_data_part,
                 style=self.button_style,
-                on_press=functools.partial(get_service_details if self.data_part_selected == "service" else get_username_details, bastpass_object=self, data_path=self.data_file_path),
+                on_press=functools.partial(get_service_details if self.data_part_selected == "service" else get_username_details, bastionpass_object=self, data_path=self.data_file_path),
             )
 
             data_part_button_list.append(data_part_button)
@@ -1652,6 +1629,7 @@ class BastionPass(toga.App):
     @log_function
     def display_password(self, decrypted_password: str):
         self.search_data_part_input.readonly = True
+        self.search_data_part_input.placeholder = ""
 
         self.new_password_input = toga.TextInput(
             style=self.input_style,
@@ -1676,6 +1654,11 @@ class BastionPass(toga.App):
             style=self.button_style
         )
 
+        copy_to_clipboard_button = toga.Button(
+            text="Copy to Clipboard",
+            on_press=partial(copy_to_clipboard, data_to_copy=decrypted_password),
+        )
+
         return_home_button = toga.Button(
             on_press=self.return_to_home_screen,
             text="Return to home screen",
@@ -1690,6 +1673,7 @@ class BastionPass(toga.App):
                 self.new_password_input,
                 generate_password_button,
                 edit_password_button,
+                copy_to_clipboard_button,
                 return_home_button
             ),
             box_to_add_to=self.data_part_box,

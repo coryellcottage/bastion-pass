@@ -51,3 +51,10 @@
 * Add callback for permission request on android
 * Update versions of toga-android and toga-gtk to newer versions
 * Update test suite to work on android
+
+## 1.0.1 (30 December 2026)
+* Add placeholders to text inputs when creating a new service/username
+* Fix typos and unnecessary text from permission prompt on android
+* Clear text input placeholders when readonly is set to True
+* Switch copy_to_clipboard to use pyperclip on windows
+* Add copy_to_clipboard button to display_password

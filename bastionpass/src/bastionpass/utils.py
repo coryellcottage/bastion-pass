@@ -6,17 +6,16 @@ import json
 import random
 import logging
 import asyncio
-import functools
 import json_repair
 from pathlib import Path
 from cryptography.fernet import Fernet
 
-if sys.platform.lower() == "android" or "window" in sys.platform.lower():
+if sys.platform.lower() == "android":
     from tatogalib.system.clipboard import Clipboard
 
 else:
     import pyperclip
-    
+
 offset_data = [
         "a",
         "b",
@@ -189,16 +188,27 @@ def create_new_user(user_data_path: str, user: str, password: str, main_cipher: 
     return "Successfully created new user"
 
 
-def copy_to_clipboard(data_to_copy: str):
-    if sys.platform.lower() == "android" or "window" in sys.platform.lower():
+def copy_to_clipboard(_=None, data_to_copy: str = ""):
+    if sys.platform.lower() == "android":
         cb = Clipboard.get_clipboard()
-
         cb.set_text(data_to_copy)
+
+        dialog = toga.InfoDialog(
+            title=toga.App.app.success_title,
+            message="Successfully copied password to clipboard",
+        )
+        toga.App.app.loop.create_task(toga.App.app.dialog(dialog))
 
         return "Successfully copied to clipboard"
 
-    elif sys.platform.lower() == "linux" or sys.platform.lower() == "freebsd" or sys.platform.lower() == "macos":
+    elif sys.platform.lower() == "linux" or sys.platform.lower() == "freebsd" or sys.platform.lower() == "macos" or "win" in sys.platform.lower():
         pyperclip.copy(data_to_copy)
+
+        dialog = toga.InfoDialog(
+            title=toga.App.app.success_title,
+            message="Successfully copied password to clipboard",
+        )
+        toga.App.app.loop.create_task(toga.App.app.dialog(dialog))
 
         return "Successfully copied to clipboard"
 
@@ -623,8 +633,8 @@ def search_for_username(_, bastionpass_object, data_path: Path):
 
     return found_usernames_list
 
-def get_service_details(widget: toga.Button, bastpass_object, data_path: Path):
-    bastpass_object.search_data_part_input.value = ""
+def get_service_details(widget: toga.Button, bastionpass_object, data_path: Path):
+    bastionpass_object.search_data_part_input.value = ""
     service = widget.text
 
     try:
@@ -636,33 +646,17 @@ def get_service_details(widget: toga.Button, bastpass_object, data_path: Path):
         #     user_data = user_data["data"]
 
         # service_usernames = user_data[service].keys()
-        setattr(bastpass_object, "data_part_selected", "username")
-        setattr(bastpass_object, "selected_service", service)
+        setattr(bastionpass_object, "data_part_selected", "username")
+        setattr(bastionpass_object, "selected_service", service)
 
     except KeyError:
         return "Unable to search for service. Service doesn't exist."
 
     else:
-        asyncio.run_coroutine_threadsafe(bastpass_object.handle_data_part_search(widget=widget), bastpass_object.loop)
-        bastpass_object.handle_data_part_search(widget=widget)
-        # username_list = []
-        #
-        # for username in service_usernames:
-        #     username_button = toga.Button(
-        #         text=username,
-        #         style=bastpass_object.button_style,
-        #         on_press=bastpass_object.handle_data_part_search,
-        #     )
-        #
-        #     username_list.append(username_button)
-        #
-        # add_to_screen(
-        #     widgets_to_add=tuple(username_list),
-        #     box_to_add_to=bastpass_object.data_part_box,
-        #     clear_box_contents=True
-        # )
+        asyncio.run_coroutine_threadsafe(bastionpass_object.handle_data_part_search(widget=widget), bastionpass_object.loop)
+        bastionpass_object.handle_data_part_search(widget=widget)
 
-async def get_username_details(widget: toga.Button, bastpass_object, data_path: Path):
+async def get_username_details(widget: toga.Button, bastionpass_object, data_path: Path):
     username = widget.text
 
     try:
@@ -677,20 +671,20 @@ async def get_username_details(widget: toga.Button, bastpass_object, data_path: 
         return "Unable to search for username. Username doesn't exist."
 
     else:
-        setattr(bastpass_object, "selected_username", username)
+        setattr(bastionpass_object, "selected_username", username)
 
-        encrypted_password = user_data[bastpass_object.selected_service][username]["password"]
-        encrypted_key = user_data[bastpass_object.selected_service][username]["key"].encode()
+        encrypted_password = user_data[bastionpass_object.selected_service][username]["password"]
+        encrypted_key = user_data[bastionpass_object.selected_service][username]["key"].encode()
 
         if sys.platform.lower() == "android":
-            encryption_iv: str = user_data[bastpass_object.selected_service][username]["iv"]
+            encryption_iv: str = user_data[bastionpass_object.selected_service][username]["iv"]
             encryption_key = decrypt_data(data_to_decrypt=encrypted_key, iv=encryption_iv)
 
         else:
-            encryption_key: str = bastpass_object.main_fernet.decrypt(encrypted_key).decode()
+            encryption_key: str = bastionpass_object.main_fernet.decrypt(encrypted_key).decode()
 
         decrypted_password = decrypt_data(encrypted_password.encode(), key_to_use=encryption_key)
-        await bastpass_object.display_password(decrypted_password=decrypted_password)
+        await bastionpass_object.display_password(decrypted_password=decrypted_password)
 
 def get_logs(_=None, bastionpass_object=""):
     log_filename = Path(bastionpass_object.log_path.value, "bastionpass-" + str(bastionpass_object.logname_widget.value) + ".log")

@@ -1,6 +1,5 @@
 from keyring.errors import NoKeyringError
 from cryptography.fernet import Fernet
-
 from bastionpass.app import BastionPass
 from bastionpass.utils import *
 from pathlib import Path
@@ -12,7 +11,11 @@ import json
 import os
 
 bastion_pass_object = BastionPass(app_id="id", formal_name="name")
-asyncio.to_thread(bastion_pass_object.main_loop)
+if sys.platform.lower() == "android":
+    bastion_pass_object.main_loop()
+
+else:
+    asyncio.to_thread(bastion_pass_object.main_loop)
 print(f"Paths: {bastion_pass_object.paths}")
 print(f"Data Path: {toga.App.app.paths.data}")
 bastion_pass_object.paths.data.mkdir(parents=True, exist_ok=True)
