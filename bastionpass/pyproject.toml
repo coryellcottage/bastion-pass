@@ -88,7 +88,6 @@ system_requires = [
     # version 2.0 of the girepository library. See beeware/toga#3143.
     # "libgirepository1.0-dev",
     "libgirepository-2.0-dev",
-    "pyperclip", # Needed for clipboard functionality
     "python3-dbus", # Needed for keyring functinality
     "dbus-x11" # Needed for keyring functionality
 ]

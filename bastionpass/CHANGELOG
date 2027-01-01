@@ -58,3 +58,11 @@
 * Clear text input placeholders when readonly is set to True
 * Switch copy_to_clipboard to use pyperclip on windows
 * Add copy_to_clipboard button to display_password
+
+## 1.0.1 (31 December 2026)
+* Update usage of toga.App.app and bastion_pass_object so it's now uniform in test suite.
+
+## 1.0.1 (1 January 2027)
+* Update test suite to work on android again
+* Get rid o openSSL warning during test suite
+* Upgrade CI python version from 3.14 to 3.15
