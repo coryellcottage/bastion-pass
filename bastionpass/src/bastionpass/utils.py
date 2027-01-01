@@ -1,17 +1,21 @@
 import os
+import sys
+import csv
 import toga
 import json
 import random
+import logging
+import asyncio
 import json_repair
 from pathlib import Path
 from cryptography.fernet import Fernet
 
-if toga.platform.current_platform.lower() == "android" or "window" in toga.platform.current_platform.lower():
+if sys.platform.lower() == "android":
     from tatogalib.system.clipboard import Clipboard
 
 else:
     import pyperclip
-    
+
 offset_data = [
         "a",
         "b",
@@ -80,6 +84,8 @@ offset_data = [
         "!",
         " "
     ]
+logger = logging.getLogger()
+logger.setLevel(logging.DEBUG)
 
 def recover_key(backup_phrase: list) -> str:
     recovered_key = ""
@@ -103,8 +109,8 @@ def recover_key(backup_phrase: list) -> str:
     return recovered_key
 
 
-def add_to_screen(widgets_to_add: tuple, box_to_add_to: toga.Box, clear_screen: bool = False) -> str:
-    if clear_screen:
+def add_to_screen(widgets_to_add: tuple, box_to_add_to: toga.Box, clear_box_contents: bool = False) -> str:
+    if clear_box_contents:
         box_to_add_to.clear()
 
     [box_to_add_to.add(widget) for widget in widgets_to_add]
@@ -182,16 +188,27 @@ def create_new_user(user_data_path: str, user: str, password: str, main_cipher: 
     return "Successfully created new user"
 
 
-def copy_to_clipboard(data_to_copy: str):
-    if toga.platform.current_platform.lower() == "android" or "window" in toga.platform.current_platform.lower():
+def copy_to_clipboard(_=None, data_to_copy: str = ""):
+    if sys.platform.lower() == "android":
         cb = Clipboard.get_clipboard()
-
         cb.set_text(data_to_copy)
+
+        dialog = toga.InfoDialog(
+            title=toga.App.app.success_title,
+            message="Successfully copied password to clipboard",
+        )
+        toga.App.app.loop.create_task(toga.App.app.dialog(dialog))
 
         return "Successfully copied to clipboard"
 
-    elif toga.platform.current_platform.lower() == "linux" or toga.platform.current_platform.lower() == "freebsd" or toga.platform.current_platform.lower() == "macos":
+    elif sys.platform.lower() == "linux" or sys.platform.lower() == "freebsd" or sys.platform.lower() == "macos" or "win" in sys.platform.lower():
         pyperclip.copy(data_to_copy)
+
+        dialog = toga.InfoDialog(
+            title=toga.App.app.success_title,
+            message="Successfully copied password to clipboard",
+        )
+        toga.App.app.loop.create_task(toga.App.app.dialog(dialog))
 
         return "Successfully copied to clipboard"
 
@@ -208,7 +225,7 @@ def get_main_key():
     if env == "":
         env = {}
 
-    if toga.platform.current_platform == "android":
+    if sys.platform == "android":
         from java.security import KeyStore
         from javax.crypto import KeyGenerator
         from android.security.keystore import KeyProperties, KeyGenParameterSpec
@@ -276,7 +293,7 @@ def decrypt_data(data_to_decrypt: bytes, key_to_use: str="main_key", iv=None) ->
     else:
         decryption_key = key_to_use
 
-    if toga.platform.current_platform.lower() == "android" and key_to_use == "main_key":
+    if sys.platform.lower() == "android" and key_to_use == "main_key":
         from java.util import Base64
         from javax.crypto import Cipher
         from javax.crypto.spec import GCMParameterSpec
@@ -319,7 +336,7 @@ def encrypt_data(data_to_encrypt: str or bytes, key_to_use: str ="main_key") -> 
 
     assert isinstance(data_to_encrypt, bytes)
 
-    if toga.platform.current_platform == "android" and key_to_use == "main_key":
+    if sys.platform == "android" and key_to_use == "main_key":
         from java.util import Base64
         from javax.crypto import Cipher
 
@@ -404,16 +421,11 @@ def import_from_file(path: Path, file_pattern: list):
         file_data = import_file.read().split("\n")
 
     pattern_header: str = ""
-    pattern_footer: str = ""
 
     for pattern_item in file_pattern:
         if "header" in pattern_item:
             pattern_header: str = str(pattern_item.split(" ")[1:]).replace("[", "").replace("]", "").replace(",", "").replace("'", "")
-            break
-
-    for pattern_item in file_pattern:
-        if "footer" in pattern_item:
-            pattern_footer = str(pattern_item.split(" ")[1:]).replace("[", "").replace("]", "").replace(",", "").replace("'", "")
+            del file_pattern[file_pattern.index(f"header {pattern_header}")]
             break
 
     ready_to_continue: bool = False
@@ -425,31 +437,43 @@ def import_from_file(path: Path, file_pattern: list):
     imported_data: dict = {}
     position_in_pattern: int = 0
 
+    logger.debug("Entering for loop.")
     for line in file_data:
         print(f"Ready to continue value: {ready_to_continue}")
         print(f"Header value: {pattern_header}")
-        print(f"Footer value: {pattern_footer}")
         print(f"Line value: {line}")
 
         print(f"Header isn't empty string: {pattern_header != ''}")
         print(f"Line is equal in header: {str(line) == str(pattern_header)}")
         print(f"Header isn't an empty string and line equals header: {pattern_header != "" and line == pattern_header}")
 
-        if pattern_header != "" and line == pattern_header:
+        logger.debug("Determining whether or not to continue")
+        logger.debug(f"Pattern header is: {pattern_header} and line is: {line}")
+        if pattern_header != "" and line == pattern_header and ready_to_continue is False:
             # Header has been supplied and header has been reached in file
+            logger.debug("Entered first condition.")
             ready_to_continue = True
             continue
 
-        elif pattern_header == "":
+        elif pattern_header == "" and ready_to_continue is False:
+            logger.debug("Entered second condition.")
             # No header has been supplied, rely on ignore to determine what lines to ignore
             ready_to_continue = True
 
-        elif pattern_header != "" and line != pattern_header:
+        elif pattern_header != "" and line != pattern_header and ready_to_continue is False:
+            logger.debug("Entered third condition.")
             # Header has been supplied, but not reached yet
             continue
 
         else:
-            continue
+            print(f"Pattern header is: {pattern_header} and line is: {line}")
+            logger.debug(f"Enter else statement.")
+
+            if not ready_to_continue:
+                continue
+
+        print(f"Checking if script is ready: {ready_to_continue}")
+        logger.debug(f"Checking if script is ready: {ready_to_continue}")
 
         if ready_to_continue:
             line_role = file_pattern[position_in_pattern]
@@ -457,14 +481,18 @@ def import_from_file(path: Path, file_pattern: list):
             print("Line role: " + line_role)
             print("Line is: " + line)
 
+            logger.debug("Line role: " + line_role)
+            logger.debug("Line is: " + line)
+
             if position_in_pattern + 1 == len(file_pattern):
                 position_in_pattern = 0
 
             else:
                 position_in_pattern += 1
 
-            if line_role == "ignore":
+            if line_role == "ignore" or line == pattern_header:
                 print(f"Imported data so far is: {imported_data}")
+                logger.debug(f"Imported data so far is: {imported_data}")
 
                 service = ""
                 username = ""
@@ -478,19 +506,17 @@ def import_from_file(path: Path, file_pattern: list):
                 elif line_role == "password":
                     password = line
 
-                    # Footer has not been supplied or footer has been supplied and reached
-                    if pattern_footer == "" or (pattern_footer != "" and line == pattern_footer):
-                        if service not in imported_data.keys():
-                            imported_data[service] = {
-                                username: password
-                            }
-
-                        else:
-                            imported_data[service][username] = password
+                    # Header has not been supplied or header has been supplied and reached
+                    if service not in imported_data.keys():
+                        imported_data[service] = {
+                            username: password
+                        }
 
                     else:
-                        ready_to_continue = False
-                        continue
+                        imported_data[service][username] = password
+
+                    ready_to_continue = False
+                    continue
 
     return imported_data
 
@@ -516,3 +542,173 @@ def create_backup_phrase(phrase: str, wordlist: dict) -> list:
         index += 1
 
     return backup_phrase
+
+def export_to_file(user_data_path: Path, export_file: Path):
+    user_data = load_user_data(user_data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to export password file. User data path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to export password file. User data is invalid."
+
+    if "data" not in user_data.keys():
+        return "Unable to export passwords to file. No passwords saved."
+
+    else:
+        user_data = user_data["data"]
+
+    csv_data = []
+    for service in user_data.keys():
+        for username in user_data[service].keys():
+            encrypted_password = user_data[service][username]["password"]
+            encrypted_key = user_data[service][username]["key"]
+
+            if sys.platform.lower() == "android":
+                encryption_iv: str = user_data["data"][service][username]["iv"]
+                encryption_key = decrypt_data(data_to_decrypt=encrypted_key.encode(), iv=encryption_iv)
+
+            else:
+                encryption_key: str = decrypt_data(data_to_decrypt=encrypted_key.encode())
+                encryption_iv: str = ""
+
+            decrypted_password = decrypt_data(data_to_decrypt=encrypted_password.encode(), key_to_use=encryption_key)
+
+            csv_data.append(
+                {
+                    "service": service,
+                    "username": username,
+                    "password": decrypted_password,
+                    "key": encryption_key,
+                    "iv": encryption_iv,
+                }
+            )
+
+    with open(export_file, mode="w", newline='') as export_file:
+        writer = csv.DictWriter(export_file, fieldnames=["service", "username", "password", "key", "iv"])
+        writer.writeheader()
+        writer.writerows(csv_data)
+
+def search_for_service(widget: toga.TextInput, data_path: Path):
+    service = widget.value
+    user_data = load_user_data(password_file_path=data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to search for service. Supplied password path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to search for service. Invalid user data is saved."
+
+    if "data" not in user_data.keys():
+        return "Unable to search for service. No passwords are saved."
+
+    user_data = user_data["data"]
+    found_services = []
+
+    for saved_service in user_data.keys():
+        if service in saved_service:
+            found_services.append(saved_service)
+
+    return found_services
+
+def search_for_username(_, bastionpass_object, data_path: Path):
+    username = bastionpass_object.search_data_part_input.value
+    user_data = load_user_data(password_file_path=data_path)
+
+    if user_data == "Password file path doesn't exist":
+        return "Unable to search for service. Supplied password path doesn't exist."
+
+    elif user_data == "Invalid data saved":
+        return "Unable to search for service. Invalid user data is saved."
+
+    if "data" not in user_data.keys():
+        return "Unable to search for service. No passwords are saved."
+
+    user_data = user_data["data"]
+    found_usernames_list = []
+
+    for saved_username in user_data[bastionpass_object.selected_service].keys():
+        if username in saved_username:
+            found_usernames_list.append(saved_username)
+
+    return found_usernames_list
+
+def get_service_details(widget: toga.Button, bastionpass_object, data_path: Path):
+    bastionpass_object.search_data_part_input.value = ""
+    service = widget.text
+
+    try:
+        # user_data = load_user_data(password_file_path=data_path)
+        #
+        # if "data" not in user_data.keys():
+        #     return "No passwords saved"
+        # else:
+        #     user_data = user_data["data"]
+
+        # service_usernames = user_data[service].keys()
+        setattr(bastionpass_object, "data_part_selected", "username")
+        setattr(bastionpass_object, "selected_service", service)
+
+    except KeyError:
+        return "Unable to search for service. Service doesn't exist."
+
+    else:
+        asyncio.run_coroutine_threadsafe(bastionpass_object.handle_data_part_search(widget=widget), bastionpass_object.loop)
+        bastionpass_object.handle_data_part_search(widget=widget)
+
+async def get_username_details(widget: toga.Button, bastionpass_object, data_path: Path):
+    username = widget.text
+
+    try:
+        user_data = load_user_data(password_file_path=data_path)
+
+        if "data" not in user_data.keys():
+            return "No passwords saved"
+        else:
+            user_data = user_data["data"]
+
+    except KeyError:
+        return "Unable to search for username. Username doesn't exist."
+
+    else:
+        setattr(bastionpass_object, "selected_username", username)
+
+        encrypted_password = user_data[bastionpass_object.selected_service][username]["password"]
+        encrypted_key = user_data[bastionpass_object.selected_service][username]["key"].encode()
+
+        if sys.platform.lower() == "android":
+            encryption_iv: str = user_data[bastionpass_object.selected_service][username]["iv"]
+            encryption_key = decrypt_data(data_to_decrypt=encrypted_key, iv=encryption_iv)
+
+        else:
+            encryption_key: str = bastionpass_object.main_fernet.decrypt(encrypted_key).decode()
+
+        decrypted_password = decrypt_data(encrypted_password.encode(), key_to_use=encryption_key)
+        await bastionpass_object.display_password(decrypted_password=decrypted_password)
+
+def get_logs(_=None, bastionpass_object=""):
+    log_filename = Path(bastionpass_object.log_path.value, "bastionpass-" + str(bastionpass_object.logname_widget.value) + ".log")
+
+    with open(log_filename) as log_file:
+        log_contents = log_file.read()
+
+    log_content_widget = toga.MultilineTextInput(
+        readonly=True,
+        value=log_contents,
+        style=bastionpass_object.input_style
+    )
+
+    return_home_button = toga.Button(
+        text="Return to Home Screen",
+        style=bastionpass_object.button_style,
+        on_press=bastionpass_object.return_to_home_screen
+    )
+
+    add_to_screen(
+        widgets_to_add=(
+            log_content_widget,
+            return_home_button
+        ),
+        box_to_add_to=bastionpass_object.a_box,
+        clear_box_contents=True
+    )

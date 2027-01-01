@@ -1,20 +1,28 @@
 from keyring.errors import NoKeyringError
-from cryptography.fernet import Fernet
-
 from bastionpass.app import BastionPass
 from bastionpass.utils import *
 from pathlib import Path
 import subprocess
-import pytest
 import toga
 import json
+import sys
 import os
 
+# os.environ["TOGA_BACKEND"] = "toga-dummy"
+setattr(toga.App, "app", BastionPass(app_id="id", formal_name="name"))
 
-os.environ["TOGA_BACKEND"] = "toga_dummy"
+if sys.platform == "android":
+    toga.App.app.main_loop()
 
-bastion_pass_object = BastionPass(app_id="id", formal_name="name")
-bastion_pass_object.app.paths.data.mkdir(parents=True, exist_ok=True)
+else:
+    asyncio.to_thread(toga.App.app.main_loop)
+    toga.App.app.startup()
+
+print(f"Backend in use: {toga.backend}")
+print(f"Paths: {toga.App.app.paths}")
+print(f"Paths has data attribute: {hasattr(toga.App.app.paths, 'data')}")
+print(f"Data Path: {toga.App.app.paths.data}")
+toga.App.app.paths.data.mkdir(parents=True, exist_ok=True)
 
 def test_recover_key():
     print("Testing recover_key...")
@@ -38,21 +46,21 @@ def test_add_to_screen():
             toga.Label(text="test", style=toga.style.Pack(margin_top=10))
         ),
         toga.Box(),
-        clear_screen=True
+        clear_box_contents=True
     )
 
 def test_load_env():
     print("Testing load_env...")
 
-    Path(bastion_pass_object.app.paths.data, ".env").write_text("")
+    Path(toga.App.app.paths.data, ".env").write_text("")
 
-    assert load_env(env_path=Path(bastion_pass_object.app.paths.data, ".env"),
+    assert load_env(env_path=Path(toga.App.app.paths.data, ".env"),
                     env_object=os.environ) == "Invalid data type saved"
 
     assert load_env(env_path=Path("env_file"),
                     env_object=os.environ) == "Env path doesn't exist"
 
-    with open(Path(bastion_pass_object.app.paths.data, ".env"), mode="w") as env_file:
+    with open(Path(toga.App.app.paths.data, ".env"), mode="w") as env_file:
         json.dump(
             obj={
                 "MAIN_KEY": Fernet.generate_key().decode()
@@ -61,11 +69,11 @@ def test_load_env():
         )
 
     assert load_env(
-        env_path=Path(bastion_pass_object.app.paths.data, ".env"),
+        env_path=Path(toga.App.app.paths.data, ".env"),
         env_object=os.environ
     ) == "Loaded environment"
 
-    Path(bastion_pass_object.app.paths.data, ".env").unlink(missing_ok=True)
+    Path(toga.App.app.paths.data, ".env").unlink(missing_ok=True)
 
 def test_check_password():
     print("Testing check_password...")
@@ -79,7 +87,7 @@ def test_check_password():
 def test_load_user_data():
     print("Testing load_user_data")
 
-    data_path = BastionPass(formal_name="name", app_id="id").paths.data
+    data_path = toga.App.app.paths.data
 
     test_main_key = Fernet.generate_key()
     test_user_key = Fernet.generate_key()
@@ -115,7 +123,7 @@ def test_load_user_data():
     Path(data_path, "passwords_file").unlink(missing_ok=True)
 
 def test_create_user():
-    data_path = bastion_pass_object.app.paths.data
+    data_path = toga.App.app.paths.data
     test_user = "user"
     test_password = "password"
     test_cipher = Fernet(Fernet.generate_key())
@@ -127,13 +135,6 @@ def test_create_user():
     Path(data_path, test_user).rmdir()
 
 def test_copy_to_clipboard():
-    toga.App.app.main_loop()
-
-    if toga.platform.current_platform == "android":
-        from org.beeware.android import MainActivity
-
-        setattr(toga.App.app._impl, "native", MainActivity.singletonThis)
-
     assert copy_to_clipboard("Test text") == "Successfully copied to clipboard"
 
 def test_get_main_key():
@@ -172,10 +173,10 @@ def test_offset_and_deoffset_string():
     assert deoffset_string(string_to_deoffset=offset_data, data_offset=offset_number) == "Test String"
 
 def test_import_from_file():
-    with open(Path(bastion_pass_object.app.paths.data, "import_from_file.txt"), mode="w") as data_file:
+    with open(Path(toga.App.app.paths.data, "import_from_file.txt"), mode="w") as data_file:
         data_file.write("service1\nusername1\npassword1\n\nservice2\nusername2\npassword2\n")
 
-    imported_data = import_from_file(Path(bastion_pass_object.app.paths.data, "import_from_file.txt"), file_pattern=["service", "username", "password", "ignore"])
+    imported_data = import_from_file(Path(toga.App.app.paths.data, "import_from_file.txt"), file_pattern=["service", "username", "password", "ignore"])
 
     assert imported_data == {"service1": {"username1": "password1"}, "service2": {"username2": "password2"}}
 
